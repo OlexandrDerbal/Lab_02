@@ -3,12 +3,16 @@
 import re
 from decimal import Decimal
 
+from . import processors as ops
+from .data import sample_products
+from .display import summary
 from . import services
 from .models import Product
 
 MENU = (
     "1 Додати   2 Список   3 Вартість залишків   4 Пошук\n"
-    "5 Категорія   6 Найдорожчий товар   0 Вихід"
+    "5 Категорія   6 Найдорожчий товар   7 Аналіз\n"
+    "8 За кодом   9 Категорія і залишок   0 Вихід"
 )
 
 
@@ -38,8 +42,16 @@ def show(products: list[Product]) -> None:
         print(f"{p.name} | {p.category} | {p.price:.2f} грн | {p.quantity} шт.")
 
 
+def number(prompt: str) -> int:
+    value = read_text(prompt)
+    if not re.fullmatch(r"[0-9]{1,10}", value):
+        raise ValueError("Введіть невід’ємне ціле число до 10 цифр.")
+    return int(value)
+
+
 def main() -> None:
-    products: list[Product] = []
+    products = sample_products()
+    index = ops.make_index(products)
     print("Інтернет-магазин")
     print(MENU)
     while True:
@@ -49,9 +61,12 @@ def main() -> None:
                 break
             elif command == "1":
                 services.add_product(products, read_product())
-                print("Товар додано.")
+                index[len(products)] = products[-1]
+                print("Код нового товару:", len(products))
             elif command == "2":
-                show(products)
+                for code, product in index.items():
+                    print(f"{code}. ", end="")
+                    show([product])
             elif command == "3":
                 total = services.stock_value(products)
                 print(f"Вартість залишків: {total:.2f} грн")
@@ -64,6 +79,16 @@ def main() -> None:
             elif command == "6":
                 item = services.most_expensive(products)
                 show([item] if item else [])
+            elif command == "7":
+                summary(products, number("Поріг кількості: "))
+            elif command == "8":
+                item = index.get(number("Код: "))
+                show([item] if item else [])
+            elif command == "9":
+                key = read_text("Категорія: ")
+                limit = number("Поріг кількості: ")
+                show(ops.select(products, ops.matches(category=key),
+                                ops.below(limit)))
             elif command == "m":
                 print(MENU)
             else:
